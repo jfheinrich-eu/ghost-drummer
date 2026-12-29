@@ -31,7 +31,7 @@ jobs:
           sparse-checkout: .github/scripts
       - name: Verify the owner, current head and latest workflow jobs
         id: gate
-        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const {eligible} = require('./.github/scripts/bot-approval.cjs')
@@ -40,7 +40,7 @@ jobs:
             else core.info('No eligible PR with both checks passing on this head.')
       - name: Approve the verified commit once
         if: steps.gate.outputs.approval != ''
-        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           APPROVAL: ${{ steps.gate.outputs.approval }}
           BOT_REVIEW_TOKEN: ${{ secrets.BOT_REVIEW_TOKEN }}
