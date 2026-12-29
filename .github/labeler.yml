@@ -1,0 +1,27 @@
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: ["**/*.md","docs/**"]
+ci:
+  - changed-files:
+      - any-glob-to-any-file: [".github/workflows/**"]
+github:
+  - changed-files:
+      - any-glob-to-any-file: [".github/**"]
+labels:
+  - changed-files:
+      - any-glob-to-any-file: [".github/labeler.yml",".github/workflows/pr-labeler.yml"]
+git:
+  - changed-files:
+      - any-glob-to-any-file: [".gitignore",".gitattributes"]
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file: [".github/dependabot.yml"]
+test:
+  - changed-files:
+      - any-glob-to-any-file: ["tests/**"]
+styling:
+  - changed-files:
+      - any-glob-to-any-file: ["assets/**"]
+develop:
+  - changed-files:
+      - any-glob-to-any-file: ["src/**"]
