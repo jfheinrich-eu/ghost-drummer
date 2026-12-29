@@ -1,0 +1,35 @@
+name: Commit policy
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            const pr = context.payload.pull_request
+            const commits = await github.paginate(github.rest.pulls.listCommits, {
+              ...context.repo, pull_number: pr.number, per_page: 100
+            })
+            if (commits.length !== pr.commits || commits.at(-1)?.sha !== pr.head.sha) {
+              core.setFailed('Incomplete or outdated commit list. Check the current head.')
+              return
+            }
+            for (const {sha, commit} of commits) {
+              const message = commit.message.trimEnd()
+              const subject = message.split(/\r?\n/, 1)[0]
+              const match = /^[a-z][a-z0-9-]*(?:\([^()\r\n]+\))?(!)?: \S.*$/.exec(subject)
+              const footer = message.split(/\r?\n\r?\n/).at(-1)
+              const signed = /^Signed-off-by: [^<>\r\n]+ <[^<>\s]+@[^<>\s]+>$/m.test(footer)
+              const breaking = /^BREAKING CHANGE: \S/m.test(message)
+              if (!match || subject.endsWith('.') || !signed || Boolean(match[1]) !== breaking) {
+                core.setFailed(sha.slice(0, 12) + ' violates the commit format or sign-off policy.')
+              }
+            }
