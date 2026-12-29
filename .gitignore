@@ -1,0 +1,13 @@
+/build*/
+/out/
+/.vs/
+CMakeUserPresets.json
+*.user
+*.suo
+*.vst3
+*.pdb
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example

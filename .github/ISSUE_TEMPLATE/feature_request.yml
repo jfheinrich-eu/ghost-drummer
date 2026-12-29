@@ -1,0 +1,17 @@
+name: Feature request
+description: Describe a playing or routing need
+labels: [enhancement]
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Musical situation
+      description: Remove private details and credentials.
+    validations:
+      required: true
+  - type: textarea
+    id: scenario
+    attributes:
+      label: Desired behaviour and alternatives
+    validations:
+      required: true

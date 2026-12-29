@@ -1,0 +1,55 @@
+name: Pull request labeler
+on:
+  workflow_run:
+    workflows: [Commit policy]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        type: string
+        description: Open pull request to relabel
+        required: true
+
+permissions: {}
+
+jobs:
+  resolve:
+    if: >-
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'pull_request')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      numbers: ${{ steps.targets.outputs.result }}
+    steps:
+      - name: Load automation from the trusted default branch revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - id: targets
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            return await require('./.github/scripts/label-targets.cjs')(github, context)
+
+  label:
+    needs: resolve
+    if: needs.resolve.outputs.numbers != '[]' && needs.resolve.outputs.numbers != ''
+    strategy:
+      matrix:
+        number: ${{ fromJSON(needs.resolve.outputs.numbers) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7
+        with:
+          pr-number: ${{ matrix.number }}
+          sync-labels: true
