@@ -1,9 +1,10 @@
 name: Commit policy
 on:
   pull_request:
-    types: [opened, reopened, synchronize, edited]
+    types: [opened, reopened, synchronize, edited, ready_for_review]
 
 permissions:
+  contents: read
   pull-requests: read
 
 jobs:
@@ -11,9 +12,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Run automation regression tests
+        run: node --test tests/*.test.cjs
+      - name: Validate every commit on the current head
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         with:
           script: |
+            const validate = require('./.github/scripts/commit-policy.cjs')
             const pr = context.payload.pull_request
             const commits = await github.paginate(github.rest.pulls.listCommits, {
               ...context.repo, pull_number: pr.number, per_page: 100
@@ -23,13 +31,6 @@ jobs:
               return
             }
             for (const {sha, commit} of commits) {
-              const message = commit.message.trimEnd()
-              const subject = message.split(/\r?\n/, 1)[0]
-              const match = /^[a-z][a-z0-9-]*(?:\([^()\r\n]+\))?(!)?: \S.*$/.exec(subject)
-              const footer = message.split(/\r?\n\r?\n/).at(-1)
-              const signed = /^Signed-off-by: [^<>\r\n]+ <[^<>\s]+@[^<>\s]+>$/m.test(footer)
-              const breaking = /^BREAKING CHANGE: \S/m.test(message)
-              if (!match || subject.endsWith('.') || !signed || Boolean(match[1]) !== breaking) {
-                core.setFailed(sha.slice(0, 12) + ' violates the commit format or sign-off policy.')
-              }
+              const error = validate(commit.message)
+              if (error) core.setFailed(sha.slice(0, 12) + ': ' + error)
             }
