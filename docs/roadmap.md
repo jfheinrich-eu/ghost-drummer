@@ -4,8 +4,8 @@ aliases: ["GhostDrummer Roadmap"]
 project: GhostDrummer
 created-by: jfheinrich-eu
 created-at: "2026-12-28T22:28:00+01:00"
-updated: "2026-12-28T22:28:00+01:00"
-version: "0.1.0"
+updated: "2026-12-29T05:26:30+01:00"
+version: "0.1.1"
 status: draft
 tags: [ghost-drummer, vst3, midi, roadmap]
 sources:
@@ -20,7 +20,7 @@ github-repository: jfheinrich-eu/ghost-drummer
 
 ## Scope and dependencies
 
-This is a proposed sequence of decisions and experiments. Document version 0.1.0 tracks the plan. No software release or delivery date is implied. The [musical concept](concept.md) defines the intended behaviour. All product tests below remain pending.
+This is a proposed sequence of decisions and experiments. Document version 0.1.1 tracks the plan. No software release or delivery date is implied. The [musical concept](concept.md) defines the intended behaviour. All product tests below remain pending.
 
 | Stage | Outcome | Depends on |
 | --- | --- | --- |
@@ -68,6 +68,8 @@ Capture the actual host fields and routing for each test. If a port is missing, 
 3. Exercise stop, seek, negative preroll, non-bar-aligned loop, tempo step, ramp and meter change. Inject missing and invalid fields individually.
 4. Force a channel switch during a held note, retriggers and event-capacity pressure. Confirm release on the old channel and bounded recovery.
 5. Exercise power, host bypass, editor closure and state restoration independently.
+6. Suspend callbacks with two notes held. Change the output channel, restore state and seek while suspended. Resume with a zero-length block, then unavailable output, then capacity for one release per block. Verify both releases exactly once on their original channels at offset zero, even while stopped. Check uninterrupted dry audio, no unrelated resets and no new hits until cleanup and valid sync. Resume on the new grid without stale events.
+7. Repeat with no resumed callbacks or a disconnected destination. Record the receiver and host cleanup behaviour separately. Do not count unobservable releases as delivered.
 
 **Exit evidence** — At 48 kHz and 120 BPM the unmodified quarter-note distance is 24,000 samples. In the constant-tempo harness require exact integer targets and at most one sample of rounding error for fractional targets. Compare absolute positions across block partitions. Require zero duplicates, invalid offsets and unreleased owned notes after cleanup. Report host capture precision separately.
 

@@ -4,8 +4,8 @@ aliases: ["GhostDrummer Musical concept"]
 project: GhostDrummer
 created-by: jfheinrich-eu
 created-at: "2026-12-28T22:28:00+01:00"
-updated: "2026-12-28T22:28:00+01:00"
-version: "0.1.0"
+updated: "2026-12-29T05:26:30+01:00"
+version: "0.1.1"
 status: draft
 tags: [ghost-drummer, vst3, midi, design]
 sources:
@@ -75,6 +75,14 @@ Choose one clock source at a time. Audio accents do not move a host-owned downbe
 - Emit each event once in the half-open interval from block start to block end. A note exactly at the end belongs to the next block. Split on known changes. Measure errors where a host supplies only block-level tempo.
 - On stop, seek, loop wrap, meter change or loss of sync, invalidate the old plan and release owned notes. Re-anchor before scheduling. Never replay a backlog. A continuous tempo change updates future offsets without restarting the phrase.
 - Power off disables new hits. Release notes while processing is available and preserve dry audio. Test host bypass separately because a host may suspend callbacks. Never send a global reset to an unrelated instrument.
+
+### Recovery after interrupted processing
+
+A host can stop calling the processor before any release reaches the instrument. On a reported suspension or detected transport discontinuity, cancel pending hits and invalidate analysis results from the previous timeline. Retain the bounded list of outstanding releases in the live instance, including original channel and pitch. Do not serialize it into project state.
+
+On the first writable block with a positive sample count, send the pending note-offs at offset zero before generating any new hit. Do this even if playback is stopped or sync is unavailable. Keep unsent releases pending when the output is full or missing. Preserve dry audio and suppress new hits until cleanup completes. Rebuild the clock from valid current transport data and resume at the next eligible beat without replaying missed events.
+
+A suspended or destroyed instance cannot guarantee delivery. Test host cleanup separately when callbacks never resume or the route has disappeared. Keep the drum destination isolated when another producer could share a channel and pitch. Never broadcast a channel reset.
 
 ## Listening to the player
 
@@ -155,7 +163,7 @@ Display unknown values as dashes. Distinguish STOPPED, WAITING FOR SYNC, LISTENI
 - Map kick, snare, closed/open/pedal hat, toms, ride and crash to the selected kit. Verify numerical note IDs and articulations with the receiver. Avoid pattern-trigger keys. Never echo incoming controls into the kit.
 - Track note ownership by channel and pitch. Pair releases with the original route across channel changes. Resolve repeat hits deterministically. Reserve release capacity under overload and drop optional events first.
 - Preallocate bounded audio analysis, event and history storage. Keep allocation, locks, disk access, logging, GUI calls and model inference off the processing thread. Send compact snapshots to the editor. Closing it must leave playback unchanged.
-- Validate versioned state and finite parameter bounds before replacing a live configuration. Persist controls, mapping and reproducibility settings. Discard transient notes, captured audio and stale transport history on reload.
+- Validate versioned state and finite parameter bounds before replacing a live configuration. Persist controls, mapping and reproducibility settings. On reload cancel planned hits and clear captured audio and stale transport history. Preserve outstanding releases from the live instance until cleanup.
 - Candidate tools are C++20, JUCE, CMake and Visual Studio on Windows x64. Assess licences, compiler compatibility and host needs before approval. No dependency or architecture is selected by this document.
 
 ## Where machine learning may help
