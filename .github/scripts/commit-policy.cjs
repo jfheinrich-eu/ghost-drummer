@@ -33,10 +33,16 @@ module.exports = function validate(message) {
     return 'The sign-off must be in the final trailer block.'
   }
 
-  const previous = lines.slice(0, start - 1)
-  // git commit -s can put the sign-off in a paragraph of its own.
-  const preceding = previous[previous.lastIndexOf('') + 1]
-  const breaking = footer.includes('BREAKING CHANGE') || /^BREAKING CHANGE: \S/.test(preceding ?? '')
+  // git commit -s may separate the signature from multi-paragraph values.
+  // Before that block, only explicit changes and references establish a
+  // footer boundary. Prose such as "Example: trailer syntax" is ambiguous.
+  let breaking = footer.includes('BREAKING CHANGE')
+  let references = false
+  for (let i = 2; i < start && !breaking; i++) {
+    const first = lines[i - 1] === ''
+    if (first) references = /^(?:Refs: |[A-Za-z0-9-]+ #)\S/.test(lines[i])
+    breaking = (first || references) && /^BREAKING CHANGE: \S/.test(lines[i])
+  }
   if (Boolean(match[1]) !== breaking) return 'Use ! and a BREAKING CHANGE footer together.'
   return null
 }

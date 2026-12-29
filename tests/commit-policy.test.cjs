@@ -20,6 +20,10 @@ for (const [name, message] of [
   ['mixed trailers', breaking + '\n\nRefs #42\n' + change + '\nMore detail.\n' + signed],
   ['wrapped reference after sign-off', normal + '\n\n' + signed + '\nRefs #1\nand #2'],
   ['separate paragraphs', breaking + '\n\n' + change + '\n\n' + signed],
+  ['referenced change before separate sign-off', breaking + '\n\nRefs #1\n' + change + '\n\n' + signed],
+  ['multi-paragraph change', breaking + '\n\n' + change + '\n\nMore detail.\n\n' + signed],
+  ['combined change and references', breaking + '\n\nBody.\n\nRefs: #1\n' + change +
+    '\n\nMore detail.\n\nRefs #2\n' + signed],
   ['additional trailer', normal + '\n\nRefs: #1\n' + signed]
 ]) test('accept ' + name, () => assert.equal(validate(message), null))
 
@@ -39,5 +43,8 @@ for (const [name, message] of [
   ['trailing period', normal + '.\n\n' + signed],
   ['missing separator', normal + '\n' + signed],
   ['missing marker', normal + '\n\n' + change + '\n\n' + signed],
+  ['missing marker before separate signature', normal + '\n\nRefs #1\n' + change + '\n\n' + signed],
+  ['missing marker across paragraphs', normal + '\n\n' + change + '\n\nMore detail.\n\n' + signed],
+  ['introductory text as footer', breaking + '\n\nExample: trailer syntax\n' + change + '\n\n' + signed],
   ['missing footer', breaking + '\n\n' + signed]
 ]) test('reject ' + name, () => assert.ok(validate(message)))
