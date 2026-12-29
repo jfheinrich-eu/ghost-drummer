@@ -1,11 +1,21 @@
 'use strict'
 
 const subject = /^[a-z][a-z0-9-]*(?:\([^()\r\n]+\))?(!)?: \S.*$/
-const trailer = /^(?:[A-Za-z0-9-]+|BREAKING CHANGE): \S/
+const trailer = /^([A-Za-z0-9-]+|BREAKING CHANGE)(?:: | #)\S/
 const signOff = /^Signed-off-by: [^<>\s][^<>]* <[^\s<>@]+@[^\s<>@]+>$/
 
-// Accept either a single trailer block or a breaking-change footer
-// followed by a separate sign-off paragraph from git commit -s.
+// Values continue until another trailer starts. A sign-off is always one line.
+function trailerKeys(lines) {
+  const keys = []
+  for (const line of lines) {
+    const match = trailer.exec(line)
+    if (/^Signed-off-by$/i.test(match?.[1]) && !signOff.test(line)) return []
+    if (match) keys.push(match[1])
+    else if (!keys.length || keys.at(-1) === 'Signed-off-by') return []
+  }
+  return keys
+}
+
 module.exports = function validate(message) {
   const lines = message.replace(/\r\n/g, '\n').trimEnd().split('\n')
   const match = subject.exec(lines[0])
@@ -18,15 +28,15 @@ module.exports = function validate(message) {
   }
 
   const start = lines.lastIndexOf('') + 1
-  const footer = lines.slice(start)
-  if (!footer.includes(signatures[0]) || !footer.every(line => trailer.test(line))) {
+  const footer = trailerKeys(lines.slice(start))
+  if (!footer.includes('Signed-off-by')) {
     return 'The sign-off must be in the final trailer block.'
   }
 
   const previous = lines.slice(0, start - 1)
-  const paragraph = previous.slice(previous.lastIndexOf('') + 1)
-  const breaking = footer.some(line => line.startsWith('BREAKING CHANGE: ')) ||
-    /^BREAKING CHANGE: \S/.test(paragraph[0] ?? '')
+  // git commit -s can put the sign-off in a paragraph of its own.
+  const preceding = previous[previous.lastIndexOf('') + 1]
+  const breaking = footer.includes('BREAKING CHANGE') || /^BREAKING CHANGE: \S/.test(preceding ?? '')
   if (Boolean(match[1]) !== breaking) return 'Use ! and a BREAKING CHANGE footer together.'
   return null
 }
