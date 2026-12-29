@@ -1,0 +1,17 @@
+name: Bug report
+description: Report a reproducible defect or design inconsistency
+labels: [bug]
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Revision, affected file or host setup
+      description: Remove private details and credentials.
+    validations:
+      required: true
+  - type: textarea
+    id: scenario
+    attributes:
+      label: Steps, expected result and observed result
+    validations:
+      required: true
