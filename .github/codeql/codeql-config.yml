@@ -1,0 +1,6 @@
+name: GhostDrummer first-party C++
+
+paths:
+  - src
+  - tests
+  - tools
