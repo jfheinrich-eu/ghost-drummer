@@ -20,14 +20,32 @@ async function successfulAttempt(github, repo, trigger, number, [file, name]) {
   })
   // Do not infer success from a similarly named check or an incomplete history.
   if (data.total_count !== data.workflow_runs.length) return
-  const current = data.workflow_runs.filter(run =>
+  const runs = data.workflow_runs.filter(run =>
     run.path === '.github/workflows/' + file && run.head_sha === trigger.head_sha &&
     run.head_repository?.id === trigger.repository.id && run.head_branch === trigger.head_branch &&
     (!run.pull_requests?.length || run.pull_requests.some(pr => pr.number === number))
-  ).sort((a, b) => b.id - a.id)[0]
-  if (current?.status !== 'completed' || current.conclusion !== 'success' ||
-      !Number.isSafeInteger(current.id) || !Number.isSafeInteger(current.run_attempt)) return
-  // Select the latest run first. Never fall back to a green run on an older base.
+  ).sort((a, b) => b.id - a.id)
+  // Retries keep their original run ID. Require the newest run and every
+  // attempt that did not conclusively finish before it started.
+  const start = Date.parse(runs[0]?.run_started_at)
+  if (!Number.isFinite(start)) return
+  const attempts = []
+  for (const run of runs) {
+    const started = Date.parse(run.run_started_at)
+    const updated = Date.parse(run.updated_at)
+    if (run.status !== 'completed' || !Number.isSafeInteger(run.id) || run.id < 1 ||
+        !Number.isFinite(started) || !Number.isFinite(updated) || updated < started) return
+    if (updated < start) continue
+    const attempt = await verifyAttempt(actions, repo, trigger, number, name, run)
+    if (!attempt) return
+    attempts.push(attempt)
+  }
+  return attempts.join('+')
+}
+
+async function verifyAttempt(actions, repo, trigger, number, name, current) {
+  if (current.conclusion !== 'success' || !Number.isSafeInteger(current.run_attempt) ||
+      current.run_attempt < 1) return
   const link = current.pull_requests?.find(pr => pr.number === number)
   if (link?.head?.sha !== trigger.head_sha || link.base?.ref !== 'main' ||
       link.base.sha !== trigger.pull_requests[0].base.sha) return

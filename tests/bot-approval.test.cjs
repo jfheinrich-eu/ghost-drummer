@@ -13,7 +13,8 @@ function fixture() {
   const run = {id: 10, event: 'pull_request', path: '.github/workflows/commit-policy.yml',
     head_sha: head.sha, head_branch: head.ref, head_repository: repository, repository,
     pull_requests: [{number: 7, base, head: {sha: head.sha}}], status: 'completed',
-    conclusion: 'success', run_attempt: 2}
+    conclusion: 'success', run_attempt: 2, run_started_at: '2026-01-01T10:00:00Z',
+    updated_at: '2026-01-01T10:01:00Z'}
   const context = {repo: {owner: 'owner', repo: 'project'}, payload: {repository, workflow_run: run}}
   const codeql = {...structuredClone(run), id: 11, path: '.github/workflows/codeql.yml'}
   const runs = [run, codeql]
@@ -32,9 +33,10 @@ function fixture() {
           return {data: {workflow_runs: selected, total_count: selected.length}}
         },
         listJobsForWorkflowRunAttempt: async query => {
-          assert.equal(query.attempt_number, runs.find(r => r.id === query.run_id).run_attempt)
-          const index = query.run_id === run.id ? 0 : 1
-          return {data: {total_count: 1, jobs: [jobs[index]]}}
+          const selected = runs.find(r => r.id === query.run_id)
+          assert.equal(query.attempt_number, selected.run_attempt)
+          const index = selected.path === run.path ? 0 : 1
+          return {data: {total_count: 1, jobs: [selected.job ?? jobs[index]]}}
         }
       }
     }
@@ -61,6 +63,61 @@ test('approve once for this owner and exact commit', async () => {
   await f.write()
   await f.write()
   assert.equal(f.reviews.length, 1)
+})
+
+function retry(f, overrides = {}) {
+  f.runs.unshift({...f.codeql, id: 8, run_attempt: 3, run_started_at: '2026-01-01T10:02:00Z',
+    updated_at: '2026-01-01T10:03:00Z', ...overrides})
+}
+
+for (const [name, overrides] of Object.entries({
+  queued: {status: 'queued', conclusion: null, run_started_at: null},
+  running: {status: 'in_progress', conclusion: null},
+  failed: {conclusion: 'failure'},
+  cancelled: {conclusion: 'cancelled'},
+  overlapping: {run_started_at: '2026-01-01T09:59:00Z', conclusion: 'failure'},
+  tied: {updated_at: '2026-01-01T10:00:00Z', run_started_at: '2026-01-01T09:59:00Z', conclusion: 'failure'},
+  undated: {updated_at: null},
+  'failed job': {job: {name: 'Analyze C++', status: 'completed', conclusion: 'failure'}},
+  'stale base': {pull_requests: [{number: 7, head: {sha: 'a'.repeat(40)},
+    base: {ref: 'main', sha: 'd'.repeat(40)}}]},
+  unlinked: {pull_requests: []}
+})) test('deny older run ID with ' + name + ' retry at both checks', async () => {
+  const f = fixture()
+  assert.equal(await f.gate(), 7)
+  retry(f, overrides)
+  await f.write()
+  assert.equal(f.reviews.length, 0)
+  assert.equal(await f.gate(), undefined)
+})
+
+test('require a fresh gate after a successful retry on an older run ID', async () => {
+  const f = fixture()
+  assert.equal(await f.gate(), 7)
+  retry(f)
+  await f.write()
+  assert.equal(f.reviews.length, 0)
+  assert.equal(await f.gate(), 7)
+  await f.write()
+  assert.equal(f.reviews.length, 1)
+})
+
+test('ignore a failure completed before the current run started', async () => {
+  const f = fixture()
+  retry(f, {run_started_at: '2026-01-01T09:50:00Z', updated_at: '2026-01-01T09:59:00Z',
+    conclusion: 'failure'})
+  assert.equal(await f.gate(), 7)
+  await f.write()
+  assert.equal(f.reviews.length, 1)
+})
+
+test('recheck the attempt number of an overlapping lower ID', async () => {
+  const f = fixture()
+  retry(f)
+  assert.equal(await f.gate(), 7)
+  f.runs[0].run_attempt++
+  await f.write()
+  assert.equal(f.reviews.length, 0)
 })
 
 for (const [name, change] of Object.entries({
