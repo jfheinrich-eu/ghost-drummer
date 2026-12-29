@@ -1,0 +1,50 @@
+name: Bot approval
+on:
+  workflow_run:
+    workflows: [Commit policy, CodeQL]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+concurrency:
+  group: bot-approval-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  approve:
+    if: >-
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.id == github.event.repository.id
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Load automation from the trusted default branch revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Verify the owner, current head and latest workflow jobs
+        id: gate
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            const {eligible} = require('./.github/scripts/bot-approval.cjs')
+            const number = await eligible(github, context)
+            if (number) core.setOutput('number', number)
+            else core.info('No eligible PR with both checks passing on this head.')
+      - name: Approve the verified commit once
+        if: steps.gate.outputs.number != ''
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          PR_NUMBER: ${{ steps.gate.outputs.number }}
+        with:
+          github-token: ${{ secrets.BOT_REVIEW_TOKEN }}
+          script: |
+            const {approve} = require('./.github/scripts/bot-approval.cjs')
+            await approve(github, context, Number(process.env.PR_NUMBER))
